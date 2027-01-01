@@ -61,6 +61,11 @@ public class MyMenuScreen extends Screen {
                 circle(context, bx, by, r + 7, (glowAlpha << 24) | 0x5599FF);
             }
             circle(context, bx, by, r, mix(0x2B2D4F, 0x4F7CFF, hover[i]));
+
+            if (open > 0.85f) {
+                context.drawCenteredTextWithShadow(this.textRenderer, NAMES[i],
+                        bx, by + r + 9, 0xFFFFFFFF);
+            }
         }
 
         context.drawCenteredTextWithShadow(this.textRenderer, label,
