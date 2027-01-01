@@ -1,5 +1,6 @@
 package com.example.mymod;
 
+import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.text.Text;
@@ -60,7 +61,11 @@ public class MyMenuScreen extends Screen {
     }
 
     @Override
-    public boolean mouseClicked(double mx, double my, int button) {
+    public boolean mouseClicked(Click click, boolean doubled) {
+        double mx = click.x();
+        double my = click.y();
+        int button = click.button();
+
         int cx = this.width / 2;
         int cy = this.height / 2;
         int ring = (int) (90 * open);
@@ -98,11 +103,15 @@ public class MyMenuScreen extends Screen {
                 }
             }
         }
-        return super.mouseClicked(mx, my, button);
+        return super.mouseClicked(click, doubled);
     }
 
     @Override
-    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+    public boolean mouseDragged(Click click, double dx, double dy) {
+        double mx = click.x();
+        double my = click.y();
+        int button = click.button();
+
         if (effectsOpen && colorOpen && button == 0) {
             for (int i = 0; i < 3; i++) {
                 if (my >= sliderY(i) - 4 && my <= sliderY(i) + 18 && mx >= panelX() - 10 && mx <= panelX() + TW + 10) {
@@ -111,7 +120,7 @@ public class MyMenuScreen extends Screen {
                 }
             }
         }
-        return super.mouseDragged(mx, my, button, dx, dy);
+        return super.mouseDragged(click, dx, dy);
     }
 
     private void setSlider(int i, double mx) {
