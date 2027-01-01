@@ -241,9 +241,7 @@ public class MyMenuScreen extends Screen {
         if (i == 0) outlineR = v;
         if (i == 1) outlineG = v;
         if (i == 2) outlineB = v;
-    }
-
-    // ---------- cizim ----------
+    }// ---------- cizim ----------
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
@@ -310,3 +308,189 @@ public class MyMenuScreen extends Screen {
                     dot(context, cx + (bx[i] - cx) * f, cy + (by[i] - cy) * f, 3, alpha(color, hover[i]));
                 }
                 circle(context, bx[i], by[i], r + 8, alpha(color, 0.18f * hover[i]));
+                circle(context, bx[i], by[i], r + 4, alpha(color, 0.30f * hover[i]));
+                dottedRing(context, bx[i], by[i], r + 11, 12, time * 2.5f, alpha(color, hover[i]));
+            }
+
+            boolean active = i == EFFECTS && effectsOpen;
+            circle(context, bx[i], by[i], r + 2, alpha(color, fade));
+            int inside = mix(0x202342, color, active ? 0.6f : 0.15f + 0.45f * hover[i]);
+            circle(context, bx[i], by[i], r, alpha(inside, fade));
+
+            drawIcon(context, i, bx[i], by[i], e * (1f + 0.25f * hover[i] - 0.25f * press[i]),
+                    alpha(mix(color, 0xFFFFFF, 0.35f + 0.65f * hover[i]), fade), alpha(inside, fade));
+
+            if (t >= 1f && !closing) {
+                context.drawCenteredTextWithShadow(this.textRenderer, NAMES[i],
+                        bx[i], by[i] + r + 9, alpha(mix(0xFFFFFF, color, hover[i]), 1f));
+            }
+        }
+
+        if (fade > 0.1f) {
+            context.drawCenteredTextWithShadow(this.textRenderer, label, cx, cy - 4, alpha(labelColor, fade));
+        }
+
+        if (panelAnim > 0.05f) {
+            renderEffectsPanel(context, mouseX, mouseY, dt);
+        }
+
+        renderParticles(context, dt);
+        super.render(context, mouseX, mouseY, delta);
+    }
+
+    // arka planda yukari suzulen isiklar
+    private void renderStars(DrawContext context, float fade) {
+        for (int i = 0; i < 45; i++) {
+            float x = (i * 137.5f + (float) Math.sin(time * 0.6f + i) * 10f) % this.width;
+            float speed = 6f + (i % 5) * 4f;
+            float y = this.height - ((i * 61f + time * speed) % (this.height + 10));
+            float a = 0.25f + 0.25f * (float) Math.sin(time * 2f + i * 1.7f);
+            dot(context, x, y, i % 7 == 0 ? 3 : 2, alpha(COLORS[i % COLORS.length], a * fade));
+        }
+    }
+
+    private void drawIcon(DrawContext c, int i, int x, int y, float scale, int color, int bg) {
+        var m = c.getMatrices();
+        m.pushMatrix();
+        m.translate(x, y);
+        m.scale(scale, scale);
+        switch (i) {
+            case 0 -> { // Mods: 4 kare
+                c.fill(-9, -9, -1, -1, color);
+                c.fill(1, -9, 9, -1, color);
+                c.fill(-9, 1, -1, 9, color);
+                c.fill(1, 1, 9, 9, color);
+            }
+            case 1 -> { // Ayarlar: donen disli
+                m.rotate(time * (0.6f + 3f * hover[i]));
+                for (int k = 0; k < 4; k++) {
+                    c.fill(-2, -11, 2, 11, color);
+                    m.rotate((float) (Math.PI / 4));
+                }
+                circle(c, 0, 0, 7, color);
+                circle(c, 0, 0, 3, bg);
+            }
+            case 2 -> { // Profil: kisi
+                circle(c, 0, -5, 5, color);
+                c.fill(-5, 2, 6, 3, color);
+                c.fill(-8, 3, 9, 10, color);
+            }
+            case 3 -> { // Harita: konum igneleri
+                circle(c, 0, -3, 7, color);
+                for (int k = 0; k < 7; k++) {
+                    c.fill(-6 + k, 1 + k, 7 - k, 2 + k, color);
+                }
+                circle(c, 0, -3, 3, bg);
+            }
+            case 4 -> { // Efektler: parlayan yildiz
+                m.rotate((float) Math.sin(time * 1.5f) * 0.5f);
+                for (int k = -11; k <= 11; k++) {
+                    int w = (int) Math.round(Math.pow(1 - Math.abs(k) / 11.0, 2) * 7);
+                    c.fill(-w, k, w + 1, k + 1, color);
+                    c.fill(k, -w, k + 1, w + 1, color);
+                }
+            }
+            default -> { // Hakkinda: i harfi
+                circle(c, 0, -7, 2, color);
+                c.fill(-2, -2, 3, 10, color);
+                c.fill(-4, -2, -2, 0, color);
+                c.fill(-4, 8, 5, 10, color);
+            }
+        }
+        m.popMatrix();
+    }
+
+    private void renderEffectsPanel(DrawContext context, int mouseX, int mouseY, float dt) {
+        int px = panelX();
+        int py = panelY();
+        float a = clamp(panelAnim);
+        int bottom = py + 66 + (int) (96 * colorAnim);
+        int outline = (outlineR << 16) | (outlineG << 8) | outlineB;
+
+        // renkli cerceve ve govde
+        context.fill(px - 12, py - 12, px + TW + 12, bottom + 2, alpha(COLORS[EFFECTS], 0.7f * a));
+        context.fill(px - 10, py - 10, px + TW + 10, bottom, alpha(0x1B1B2F, 0.95f * a));
+        context.drawTextWithShadow(this.textRenderer, "Efektler", px, py, alpha(0xFFFFFF, Math.max(0.1f, a)));
+
+        // secilen rengin donen kup onizlemesi
+        var m = context.getMatrices();
+        m.pushMatrix();
+        m.translate(px + TW - 8, py + 4);
+        m.rotate(time * 1.5f);
+        context.fill(-6, -6, 6, 6, alpha(outlineOn ? outline : 0x666666, a));
+        context.fill(-4, -4, 4, 4, alpha(0x1B1B2F, a));
+        m.popMatrix();
+
+        panelHover = approach(panelHover, inToggle(mouseX, mouseY) ? 1f : 0f, 14f, dt);
+        int tx = toggleX();
+        int ty = toggleY();
+        int grow = (int) (3 * panelHover);
+        if (panelHover > 0.05f) {
+            context.fill(tx - grow - 3, ty - grow - 3, tx + TW + grow + 3, ty + TH + grow + 3,
+                    alpha(0x5599FF, 0.4f * panelHover * a));
+        }
+        int color = mix(mix(0x7D2E2E, 0x2E7D4F, knob), 0x4F7CFF, panelHover * 0.4f);
+        context.fill(tx - grow, ty - grow, tx + TW + grow, ty + TH + grow, alpha(color, a));
+
+        context.drawTextWithShadow(this.textRenderer, "Blok Cercevesi", tx + 8, ty + 8,
+                alpha(0xFFFFFF, Math.max(0.1f, a)));
+        // kayan ac/kapa dugmesi
+        int sx = tx + TW - 38;
+        circle(context, sx + 6, ty + 12, 6, alpha(0x11111F, a));
+        circle(context, sx + 24, ty + 12, 6, alpha(0x11111F, a));
+        context.fill(sx + 6, ty + 6, sx + 25, ty + 19, alpha(0x11111F, a));
+        int kx = sx + 6 + (int) (18 * knob);
+        circle(context, kx, ty + 12, 5, alpha(mix(0xBBBBBB, 0x66FF99, knob), a));
+
+        float blink = 0.6f + 0.4f * (float) Math.sin(time * 3f);
+        context.drawTextWithShadow(this.textRenderer, "Sag tik: renk ayari", px, py + 52,
+                alpha(0xAAAAAA, Math.max(0.1f, blink * a)));
+
+        if (colorAnim > 0.05f) {
+            String[] n = {"Kirmizi", "Yesil", "Mavi"};
+            int[] v = {outlineR, outlineG, outlineB};
+            int[] c = {0xFF5555, 0x55FF55, 0x5577FF};
+            // panel acildikca icerik gorunur
+            context.enableScissor(px - 10, py + 62, px + TW + 10, bottom);
+            for (int i = 0; i < 3; i++) {
+                int sy = sliderY(i);
+                int w = (int) (TW * v[i] / 255f);
+                context.drawTextWithShadow(this.textRenderer, n[i] + ": " + v[i], px, sy - 10, 0xFFFFFFFF);
+                context.fill(px, sy, px + TW, sy + 8, 0xFF333344);
+                context.fill(px, sy, px + w, sy + 8, alpha(c[i], 1f));
+                circle(context, px + w, sy + 4, dragging == i ? 7 : 5, 0xFFFFFFFF);
+                circle(context, px + w, sy + 4, dragging == i ? 4 : 3, alpha(c[i], 1f));
+            }
+            float glow = 0.25f + 0.2f * (float) Math.sin(time * 4f);
+            context.fill(px - 2, py + 140, px + TW + 2, py + 158, alpha(outline, glow));
+            context.fill(px, py + 142, px + TW, py + 156, alpha(outline, 1f));
+            context.disableScissor();
+        }
+    }
+
+    private void renderParticles(DrawContext context, float dt) {
+        for (Iterator<Ripple> it = ripples.iterator(); it.hasNext(); ) {
+            Ripple r = it.next();
+            r.age += dt * 2.2f;
+            if (r.age >= 1f) {
+                it.remove();
+                continue;
+            }
+            float radius = 20 + 55 * (1f - (1f - r.age) * (1f - r.age));
+            dottedRing(context, (int) r.x, (int) r.y, radius, 48, 0f, alpha(r.color, 1f - r.age));
+        }
+        for (Iterator<Particle> it = particles.iterator(); it.hasNext(); ) {
+            Particle p = it.next();
+            p.life -= dt * 1.6f;
+            if (p.life <= 0f) {
+                it.remove();
+                continue;
+            }
+            p.x += p.vx * dt;
+            p.y += p.vy * dt;
+            p.vy += 90f * dt;
+            p.vx *= (float) Math.exp(-1.5f * dt);
+            dot(context, p.x, p.y, p.life > 0.5f ? 3 : 2, alpha(p.color, p.life));
+        }
+    }
+}
