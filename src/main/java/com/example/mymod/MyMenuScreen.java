@@ -6,8 +6,18 @@ import net.minecraft.text.Text;
 
 public class MyMenuScreen extends Screen {
     private static final String[] NAMES = {"Mods", "Ayarlar", "Profil", "Harita", "Efektler", "Hakkinda"};
+    private static final int EFFECTS = 4;
+
+    public static boolean outlineOn = true;
+    public static int outlineR = 255;
+    public static int outlineG = 80;
+    public static int outlineB = 80;
+
     private final float[] hover = new float[NAMES.length];
     private float open = 0f;
+    private boolean effectsOpen = false;
+    private boolean colorOpen = false;
+    private float panelHover = 0f;
 
     public MyMenuScreen() {
         super(Text.literal("Menu"));
@@ -30,6 +40,86 @@ public class MyMenuScreen extends Screen {
         int g = (int) (((a >> 8) & 255) * (1 - t) + ((b >> 8) & 255) * t);
         int bl = (int) ((a & 255) * (1 - t) + (b & 255) * t);
         return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    private int panelX() { return this.width / 2 + 150; }
+    private int panelY() { return this.height / 2 - 40; }
+    private int toggleX() { return panelX(); }
+    private int toggleY() { return panelY() + 20; }
+    private static final int TW = 150;
+    private static final int TH = 24;
+
+    private boolean inToggle(double mx, double my) {
+        return mx >= toggleX() && mx <= toggleX() + TW && my >= toggleY() && my <= toggleY() + TH;
+    }
+
+    private int sliderY(int i) { return panelY() + 80 + i * 22; }
+
+    private boolean inSlider(double mx, double my, int i) {
+        return mx >= panelX() && mx <= panelX() + TW && my >= sliderY(i) && my <= sliderY(i) + 14;
+    }
+
+    @Override
+    public boolean mouseClicked(double mx, double my, int button) {
+        int cx = this.width / 2;
+        int cy = this.height / 2;
+        int ring = (int) (90 * open);
+
+        for (int i = 0; i < NAMES.length; i++) {
+            double angle = -Math.PI / 2 + i * 2 * Math.PI / NAMES.length;
+            int bx = cx + (int) (Math.cos(angle) * ring);
+            int by = cy + (int) (Math.sin(angle) * ring);
+            double dx = mx - bx;
+            double dy = my - by;
+            if (Math.sqrt(dx * dx + dy * dy) < 26 && button == 0) {
+                if (i == EFFECTS) {
+                    effectsOpen = !effectsOpen;
+                    if (!effectsOpen) colorOpen = false;
+                }
+                return true;
+            }
+        }
+
+        if (effectsOpen) {
+            if (inToggle(mx, my)) {
+                if (button == 0) {
+                    outlineOn = !outlineOn;
+                } else if (button == 1) {
+                    colorOpen = !colorOpen;
+                }
+                return true;
+            }
+            if (colorOpen && button == 0) {
+                for (int i = 0; i < 3; i++) {
+                    if (inSlider(mx, my, i)) {
+                        setSlider(i, mx);
+                        return true;
+                    }
+                }
+            }
+        }
+        return super.mouseClicked(mx, my, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
+        if (effectsOpen && colorOpen && button == 0) {
+            for (int i = 0; i < 3; i++) {
+                if (my >= sliderY(i) - 4 && my <= sliderY(i) + 18 && mx >= panelX() - 10 && mx <= panelX() + TW + 10) {
+                    setSlider(i, mx);
+                    return true;
+                }
+            }
+        }
+        return super.mouseDragged(mx, my, button, dx, dy);
+    }
+
+    private void setSlider(int i, double mx) {
+        double t = (mx - panelX()) / TW;
+        int v = (int) Math.max(0, Math.min(255, t * 255));
+        if (i == 0) outlineR = v;
+        if (i == 1) outlineG = v;
+        if (i == 2) outlineB = v;
     }
 
     @Override
@@ -60,7 +150,8 @@ public class MyMenuScreen extends Screen {
             if (glowAlpha > 0) {
                 circle(context, bx, by, r + 7, (glowAlpha << 24) | 0x5599FF);
             }
-            circle(context, bx, by, r, mix(0x2B2D4F, 0x4F7CFF, hover[i]));
+            int base = (i == EFFECTS && effectsOpen) ? 0x3A5FCF : 0x2B2D4F;
+            circle(context, bx, by, r, mix(base, 0x4F7CFF, hover[i]));
 
             if (open > 0.85f) {
                 context.drawCenteredTextWithShadow(this.textRenderer, NAMES[i],
@@ -70,6 +161,53 @@ public class MyMenuScreen extends Screen {
 
         context.drawCenteredTextWithShadow(this.textRenderer, label,
                 cx, cy - 4, 0xFFFFFFFF);
+
+        if (effectsOpen) {
+            renderEffectsPanel(context, mouseX, mouseY);
+        }
+
         super.render(context, mouseX, mouseY, delta);
+    }
+
+    private void renderEffectsPanel(DrawContext context, int mouseX, int mouseY) {
+        int px = panelX();
+        int py = panelY();
+
+        context.fill(px - 10, py - 10, px + TW + 10, py + (colorOpen ? 160 : 60), 0xDD1B1B2F);
+        context.drawTextWithShadow(this.textRenderer, "Efektler", px, py, 0xFFFFFFFF);
+
+        boolean over = inToggle(mouseX, mouseY);
+        panelHover += ((over ? 1f : 0f) - panelHover) * 0.2f;
+
+        int grow = (int) (3 * panelHover);
+        int glow = (int) (110 * panelHover);
+        if (glow > 0) {
+            context.fill(toggleX() - grow - 3, toggleY() - grow - 3,
+                    toggleX() + TW + grow + 3, toggleY() + TH + grow + 3,
+                    (glow << 24) | 0x5599FF);
+        }
+        int color = mix(outlineOn ? 0x2E7D4F : 0x7D2E2E, 0x4F7CFF, panelHover * 0.5f);
+        context.fill(toggleX() - grow, toggleY() - grow,
+                toggleX() + TW + grow, toggleY() + TH + grow, color);
+        String t = "Blok Cercevesi: " + (outlineOn ? "Acik" : "Kapali");
+        context.drawCenteredTextWithShadow(this.textRenderer, t,
+                toggleX() + TW / 2, toggleY() + 8, 0xFFFFFFFF);
+
+        context.drawTextWithShadow(this.textRenderer,
+                "Sag tik: renk ayari", px, py + 52, 0xFFAAAAAA);
+
+        if (colorOpen) {
+            String[] n = {"Kirmizi", "Yesil", "Mavi"};
+            int[] v = {outlineR, outlineG, outlineB};
+            int[] c = {0xFFFF5555, 0xFF55FF55, 0xFF5577FF};
+            for (int i = 0; i < 3; i++) {
+                int sy = sliderY(i);
+                context.drawTextWithShadow(this.textRenderer, n[i], px, sy - 10, 0xFFFFFFFF);
+                context.fill(px, sy, px + TW, sy + 8, 0xFF333344);
+                context.fill(px, sy, px + (int) (TW * v[i] / 255f), sy + 8, c[i]);
+            }
+            int preview = 0xFF000000 | (outlineR << 16) | (outlineG << 8) | outlineB;
+            context.fill(px + TW - 30, py + 142, px + TW, py + 156, preview);
+        }
     }
 }
