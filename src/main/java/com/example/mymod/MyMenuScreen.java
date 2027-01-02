@@ -2,8 +2,11 @@ package com.example.mymod;
 
 import net.minecraft.client.gui.Click;
 import net.minecraft.client.gui.DrawContext;
+import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ClickableWidget;
+import net.minecraft.client.util.DefaultSkinHelper;
+import net.minecraft.client.util.SkinTextures;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
@@ -14,9 +17,11 @@ import java.util.Random;
 public class MyMenuScreen extends Screen {
     private static final String[] NAMES = {"Mods", "Ayarlar", "Profil", "Harita", "Efektler", "Hakkinda"};
     private static final int[] COLORS = {0xFF8A5C, 0x5CC8FF, 0x7CE38B, 0xFFD35C, 0xC77DFF, 0xFF6FA5};
+    private static final int GOLD = 0xFFD700;
     private static final int EFFECTS = 4;
     private static final int TW = 150;
     private static final int TH = 24;
+    private static final int HEAD_SIZE = 44;
 
     public static boolean outlineOn = true;
     public static int outlineR = 255;
@@ -41,6 +46,10 @@ public class MyMenuScreen extends Screen {
     private final int[] bx = new int[NAMES.length];
     private final int[] by = new int[NAMES.length];
 
+    private SkinTextures skin;
+    private float headYaw, headPitch, headBounce, sparkleTimer;
+    private int headCx, headCy;
+
     private long lastNanos = 0L;
     private float time = 0f;
     private float openTime = 0f;
@@ -55,6 +64,16 @@ public class MyMenuScreen extends Screen {
 
     public MyMenuScreen() {
         super(Text.literal("Menu"));
+    }
+
+    @Override
+    protected void init() {
+        super.init();
+        var player = this.client.player;
+        if (player == null) return;
+        var handler = this.client.getNetworkHandler();
+        var entry = handler != null ? handler.getPlayerListEntry(player.getUuid()) : null;
+        skin = entry != null ? entry.getSkinTextures() : DefaultSkinHelper.getSkinTextures(player.getUuid());
     }
 
     @Override
@@ -73,6 +92,10 @@ public class MyMenuScreen extends Screen {
 
     private static float clamp(float v) {
         return Math.max(0f, Math.min(1f, v));
+    }
+
+    private static float clampSym(float v) {
+        return Math.max(-1f, Math.min(1f, v));
     }
 
     private static float easeOutBack(float t) {
@@ -134,6 +157,19 @@ public class MyMenuScreen extends Screen {
         ripples.add(r);
     }
 
+    // kafanin etrafinda yukari suzulen altin kivilcim
+    private void spawnSparkle(int cx, int cy) {
+        Particle p = new Particle();
+        double a = random.nextDouble() * Math.PI * 2;
+        float r = 30 + random.nextFloat() * 22;
+        p.x = cx + (float) Math.cos(a) * r;
+        p.y = cy + (float) Math.sin(a) * r;
+        p.vx = (float) Math.cos(a) * 8f;
+        p.vy = -12f - random.nextFloat() * 10f;
+        p.color = random.nextBoolean() ? GOLD : 0xFFFFFF;
+        particles.add(p);
+    }
+
     private void clickSound() {
         ClickableWidget.playClickSound(this.client.getSoundManager());
     }
@@ -142,7 +178,6 @@ public class MyMenuScreen extends Screen {
 
     private int panelX() {
         int target = Math.min(this.width / 2 + 150, this.width - TW - 14);
-        // acilirken sagdan kayarak gelir
         return target + (int) ((1f - easeOutBack(panelAnim)) * 80);
     }
 
@@ -151,7 +186,6 @@ public class MyMenuScreen extends Screen {
     private int toggleY() { return panelY() + 20; }
     private int sliderY(int i) { return panelY() + 80 + i * 22; }
 
-    // dar ekranda panel acilinca yuvarlaklar sola kayar
     private int centerX() {
         int target = Math.min(this.width / 2 + 150, this.width - TW - 14);
         int shift = Math.max(0, this.width / 2 + 132 - target);
@@ -172,6 +206,12 @@ public class MyMenuScreen extends Screen {
         return dx * dx + dy * dy < 26 * 26;
     }
 
+    private boolean overHead(double mx, double my) {
+        double dx = mx - headCx;
+        double dy = my - headCy;
+        return dx * dx + dy * dy < 28 * 28;
+    }
+
     // ---------- girdi ----------
 
     @Override
@@ -180,6 +220,14 @@ public class MyMenuScreen extends Screen {
         double mx = click.x();
         double my = click.y();
         int button = click.button();
+
+        // kafaya tiklayinca zipla ve altin patlama
+        if (button == 0 && overHead(mx, my)) {
+            headBounce = 1f;
+            burst(headCx, headCy, GOLD, 30);
+            clickSound();
+            return true;
+        }
 
         for (int i = 0; i < NAMES.length; i++) {
             if (button == 0 && overButton(mx, my, i)) {
@@ -241,11 +289,12 @@ public class MyMenuScreen extends Screen {
         if (i == 0) outlineR = v;
         if (i == 1) outlineG = v;
         if (i == 2) outlineB = v;
-    }// ---------- cizim ----------
+    }
+
+    // ---------- cizim ----------
 
     @Override
     public void render(DrawContext context, int mouseX, int mouseY, float delta) {
-        // FPS'ten bagimsiz zaman
         long now = System.nanoTime();
         float dt = lastNanos == 0L ? 0f : Math.min(0.05f, (now - lastNanos) / 1_000_000_000f);
         lastNanos = now;
@@ -260,6 +309,7 @@ public class MyMenuScreen extends Screen {
         panelAnim = approach(panelAnim, effectsOpen && !closing ? 1f : 0f, 10f, dt);
         colorAnim = approach(colorAnim, colorOpen ? 1f : 0f, 12f, dt);
         knob = approach(knob, outlineOn ? 1f : 0f, 14f, dt);
+        headBounce = approach(headBounce, 0f, 6f, dt);
 
         float fade = clamp(openTime / 0.35f);
         context.fill(0, 0, this.width, this.height, alpha(0x07071A, 0.65f * fade));
@@ -267,6 +317,8 @@ public class MyMenuScreen extends Screen {
 
         int cx = centerX();
         int cy = this.height / 2;
+        headCx = cx;
+        headCy = cy;
 
         // merkez: nabiz atan cekirdek ve donen halkalar
         float core = easeOutBack(clamp(openTime / 0.45f));
@@ -276,13 +328,14 @@ public class MyMenuScreen extends Screen {
         dottedRing(context, cx, cy, 44 * core, 24, time * 0.8f, alpha(0x8FA8FF, 0.8f * fade));
         dottedRing(context, cx, cy, 124 * core, 64, -time * 0.15f, alpha(0x8FA8FF, 0.25f * fade));
 
-        String label = "Menu";
-        int labelColor = 0xFFFFFF;
+        renderVipHead(context, cx, cy, fade, mouseX, mouseY, dt);
+
+        String label = "VIP MENU";
+        int labelColor = GOLD;
 
         for (int i = 0; i < NAMES.length; i++) {
             float t = clamp((openTime - i * 0.06f) / 0.5f);
             float e = easeOutBack(t);
-            // spiral cizerek acilir
             double angle = -Math.PI / 2 + i * 2 * Math.PI / NAMES.length - (1f - t) * 2.2;
             float bob = (float) Math.sin(time * 2f + i) * 2f;
             bx[i] = cx + (int) (Math.cos(angle) * 90 * e);
@@ -301,7 +354,6 @@ public class MyMenuScreen extends Screen {
 
             int r = Math.max(0, (int) ((21 + 6 * hover[i] - 5 * press[i]) * e));
 
-            // merkezden butona akan noktalar
             if (hover[i] > 0.05f) {
                 for (int k = 0; k < 5; k++) {
                     float f = (k / 5f + time * 0.9f) % 1f;
@@ -327,7 +379,7 @@ public class MyMenuScreen extends Screen {
         }
 
         if (fade > 0.1f) {
-            context.drawCenteredTextWithShadow(this.textRenderer, label, cx, cy - 4, alpha(labelColor, fade));
+            context.drawCenteredTextWithShadow(this.textRenderer, label, cx, cy + 40, alpha(labelColor, fade));
         }
 
         if (panelAnim > 0.05f) {
@@ -336,6 +388,41 @@ public class MyMenuScreen extends Screen {
 
         renderParticles(context, dt);
         super.render(context, mouseX, mouseY, delta);
+    }
+
+    // kafa: fareye bakar, altin halo, kivilcimlar ve VIP yazisi
+    private void renderVipHead(DrawContext c, int cx, int cy, float fade, int mouseX, int mouseY, float dt) {
+        if (closing || fade < 0.5f) return;
+
+        float pulse = 0.5f + 0.5f * (float) Math.sin(time * 2.5f);
+        circle(c, cx, cy, (int) (50 + 4 * pulse), alpha(GOLD, 0.08f * fade));
+        dottedRing(c, cx, cy, 38f, 32, time * 1.2f, alpha(GOLD, 0.9f * fade));
+        dottedRing(c, cx, cy, 50f, 20, -time * 0.7f, alpha(0xFFFFFF, 0.5f * fade));
+
+        sparkleTimer += dt;
+        while (sparkleTimer > 0.05f) {
+            sparkleTimer -= 0.05f;
+            spawnSparkle(cx, cy);
+        }
+
+        // fareye dogru don: yatay ve dikey acilar
+        headYaw = approach(headYaw, clampSym((mouseX - cx) / 200f), 8f, dt);
+        headPitch = approach(headPitch, clampSym((mouseY - cy) / 200f), 8f, dt);
+
+        if (skin != null) {
+            float sx = (float) Math.cos(headYaw * 0.7f);
+            float sy = (float) Math.cos(headPitch * 0.5f);
+            float s = 1f + 0.15f * headBounce;
+            var m = c.getMatrices();
+            m.pushMatrix();
+            m.translate(cx, cy + (float) Math.sin(time * 2f) * 2f);
+            m.scale(s * sx, s * sy);
+            m.translate(-HEAD_SIZE / 2f, -HEAD_SIZE / 2f);
+            PlayerSkinDrawer.draw(c, skin, 0, 0, HEAD_SIZE);
+            m.popMatrix();
+        }
+
+        c.drawCenteredTextWithShadow(this.textRenderer, "VIP", cx, cy - 54, alpha(GOLD, fade));
     }
 
     // arka planda yukari suzulen isiklar
@@ -355,13 +442,13 @@ public class MyMenuScreen extends Screen {
         m.translate(x, y);
         m.scale(scale, scale);
         switch (i) {
-            case 0 -> { // Mods: 4 kare
+            case 0 -> {
                 c.fill(-9, -9, -1, -1, color);
                 c.fill(1, -9, 9, -1, color);
                 c.fill(-9, 1, -1, 9, color);
                 c.fill(1, 1, 9, 9, color);
             }
-            case 1 -> { // Ayarlar: donen disli
+            case 1 -> {
                 m.rotate(time * (0.6f + 3f * hover[i]));
                 for (int k = 0; k < 4; k++) {
                     c.fill(-2, -11, 2, 11, color);
@@ -370,19 +457,19 @@ public class MyMenuScreen extends Screen {
                 circle(c, 0, 0, 7, color);
                 circle(c, 0, 0, 3, bg);
             }
-            case 2 -> { // Profil: kisi
+            case 2 -> {
                 circle(c, 0, -5, 5, color);
                 c.fill(-5, 2, 6, 3, color);
                 c.fill(-8, 3, 9, 10, color);
             }
-            case 3 -> { // Harita: konum igneleri
+            case 3 -> {
                 circle(c, 0, -3, 7, color);
                 for (int k = 0; k < 7; k++) {
                     c.fill(-6 + k, 1 + k, 7 - k, 2 + k, color);
                 }
                 circle(c, 0, -3, 3, bg);
             }
-            case 4 -> { // Efektler: parlayan yildiz
+            case 4 -> {
                 m.rotate((float) Math.sin(time * 1.5f) * 0.5f);
                 for (int k = -11; k <= 11; k++) {
                     int w = (int) Math.round(Math.pow(1 - Math.abs(k) / 11.0, 2) * 7);
@@ -390,7 +477,7 @@ public class MyMenuScreen extends Screen {
                     c.fill(k, -w, k + 1, w + 1, color);
                 }
             }
-            default -> { // Hakkinda: i harfi
+            default -> {
                 circle(c, 0, -7, 2, color);
                 c.fill(-2, -2, 3, 10, color);
                 c.fill(-4, -2, -2, 0, color);
@@ -407,12 +494,12 @@ public class MyMenuScreen extends Screen {
         int bottom = py + 66 + (int) (96 * colorAnim);
         int outline = (outlineR << 16) | (outlineG << 8) | outlineB;
 
-        // renkli cerceve ve govde
-        context.fill(px - 12, py - 12, px + TW + 12, bottom + 2, alpha(COLORS[EFFECTS], 0.7f * a));
+        // cerceve artik gokkusagi gibi donuyor
+        int border = java.awt.Color.HSBtoRGB((time * 0.15f) % 1f, 0.8f, 1f) & 0xFFFFFF;
+        context.fill(px - 12, py - 12, px + TW + 12, bottom + 2, alpha(border, 0.75f * a));
         context.fill(px - 10, py - 10, px + TW + 10, bottom, alpha(0x1B1B2F, 0.95f * a));
         context.drawTextWithShadow(this.textRenderer, "Efektler", px, py, alpha(0xFFFFFF, Math.max(0.1f, a)));
 
-        // secilen rengin donen kup onizlemesi
         var m = context.getMatrices();
         m.pushMatrix();
         m.translate(px + TW - 8, py + 4);
@@ -434,7 +521,6 @@ public class MyMenuScreen extends Screen {
 
         context.drawTextWithShadow(this.textRenderer, "Blok Cercevesi", tx + 8, ty + 8,
                 alpha(0xFFFFFF, Math.max(0.1f, a)));
-        // kayan ac/kapa dugmesi
         int sx = tx + TW - 38;
         circle(context, sx + 6, ty + 12, 6, alpha(0x11111F, a));
         circle(context, sx + 24, ty + 12, 6, alpha(0x11111F, a));
@@ -450,7 +536,6 @@ public class MyMenuScreen extends Screen {
             String[] n = {"Kirmizi", "Yesil", "Mavi"};
             int[] v = {outlineR, outlineG, outlineB};
             int[] c = {0xFF5555, 0x55FF55, 0x5577FF};
-            // panel acildikca icerik gorunur
             context.enableScissor(px - 10, py + 62, px + TW + 10, bottom);
             for (int i = 0; i < 3; i++) {
                 int sy = sliderY(i);
