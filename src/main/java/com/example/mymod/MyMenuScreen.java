@@ -6,7 +6,6 @@ import net.minecraft.client.gui.PlayerSkinDrawer;
 import net.minecraft.client.gui.screen.Screen;
 import net.minecraft.client.gui.widget.ClickableWidget;
 import net.minecraft.client.util.DefaultSkinHelper;
-import net.minecraft.client.util.SkinTextures;
 import net.minecraft.text.Text;
 
 import java.util.ArrayList;
@@ -46,7 +45,6 @@ public class MyMenuScreen extends Screen {
     private final int[] bx = new int[NAMES.length];
     private final int[] by = new int[NAMES.length];
 
-    private SkinTextures skin;
     private float headYaw, headPitch, headBounce, sparkleTimer;
     private int headCx, headCy;
 
@@ -64,16 +62,6 @@ public class MyMenuScreen extends Screen {
 
     public MyMenuScreen() {
         super(Text.literal("Menu"));
-    }
-
-    @Override
-    protected void init() {
-        super.init();
-        var player = this.client.player;
-        if (player == null) return;
-        var handler = this.client.getNetworkHandler();
-        var entry = handler != null ? handler.getPlayerListEntry(player.getUuid()) : null;
-        skin = entry != null ? entry.getSkinTextures() : DefaultSkinHelper.getSkinTextures(player.getUuid());
     }
 
     @Override
@@ -409,7 +397,14 @@ public class MyMenuScreen extends Screen {
         headYaw = approach(headYaw, clampSym((mouseX - cx) / 200f), 8f, dt);
         headPitch = approach(headPitch, clampSym((mouseY - cy) / 200f), 8f, dt);
 
-        if (skin != null) {
+        var player = this.client.player;
+        if (player != null) {
+            var handler = this.client.getNetworkHandler();
+            var entry = handler != null ? handler.getPlayerListEntry(player.getUuid()) : null;
+            var skin = entry != null
+                    ? entry.getSkinTextures()
+                    : DefaultSkinHelper.getSkinTextures(player.getUuid());
+
             float sx = (float) Math.cos(headYaw * 0.7f);
             float sy = (float) Math.cos(headPitch * 0.5f);
             float s = 1f + 0.15f * headBounce;
