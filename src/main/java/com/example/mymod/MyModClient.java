@@ -29,14 +29,9 @@ public class MyModClient implements ClientModInitializer {
             wasDown = down;
         });
 
-        // Blok çerçevesi olayı. Çerçeve kapalıysa vanilla çerçeve kalır (true döner).
-        // Özel çizim, BlockOutlineRenderState ve WorldRenderContext metotları doğrulanınca eklenecek.
-        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> {
-            if (!MyMenuScreen.outlineOn) {
-                return true;
-            }
-            // TODO: özel çerçeve çizimi
-            return true;
+        // Test: WorldRenderEvents.END_MAIN olayı derleniyor mu?
+        // Bu aşamada çizim yapılmıyor.
+        WorldRenderEvents.END_MAIN.register(context -> {
         });
     }
 
