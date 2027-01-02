@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "mymod",
   "version": "1.0.0",
-  "name": "My Mod",
+  "name": "Benim Modum",
   "description": "Benim ilk modum",
   "environment": "client",
   "entrypoints": {
@@ -10,6 +10,9 @@
       "com.example.mymod.MyModClient"
     ]
   },
+  "mixins": [
+    "mymod.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "~1.21.11",
