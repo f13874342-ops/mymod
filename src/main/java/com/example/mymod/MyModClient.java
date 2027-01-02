@@ -3,6 +3,7 @@ package com.example.mymod;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.world.WorldRenderEvents;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
@@ -27,5 +28,23 @@ public class MyModClient implements ClientModInitializer {
             }
             wasDown = down;
         });
+
+        // Blok çerçevesi olayı. Çerçeve kapalıysa vanilla çerçeve kalır (true döner).
+        // Özel çizim, BlockOutlineRenderState ve WorldRenderContext metotları doğrulanınca eklenecek.
+        WorldRenderEvents.BEFORE_BLOCK_OUTLINE.register((context, outlineRenderState) -> {
+            if (!MyMenuScreen.outlineOn) {
+                return true;
+            }
+            // TODO: özel çerçeve çizimi
+            return true;
+        });
+    }
+
+    // Menüden seçilen RGB değerini ARGB int'e çevirir (ileride çizimde kullanılacak)
+    public static int outlineColor() {
+        return 0xFF000000
+                | (MyMenuScreen.outlineR << 16)
+                | (MyMenuScreen.outlineG << 8)
+                | MyMenuScreen.outlineB;
     }
 }
